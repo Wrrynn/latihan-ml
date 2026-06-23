@@ -21,8 +21,17 @@ const Lightbulb = (props: { size?: number }) => <Icon {...props}>💡</Icon>;
 const BookOpen = (props: { size?: number }) => <Icon {...props}>📘</Icon>;
 const Send = (props: { size?: number }) => <Icon {...props}>➤</Icon>;
 
-const ri = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
-const pick = <T,>(arr: T[]) => arr[ri(0, arr.length - 1)];
+const makeRng = (seed: number) => {
+  let value = seed % 2147483647;
+  if (value <= 0) value += 2147483646;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+};
+
+const ri = (rng: () => number, min: number, max: number) => Math.floor(rng() * (max - min + 1)) + min;
+const pick = <T,>(rng: () => number, arr: T[]) => arr[ri(rng, 0, arr.length - 1)];
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
@@ -45,13 +54,14 @@ type QuizData = {
   matrix?: { TP: number; FP: number; FN: number; TN: number };
 };
 
-function genEnsemble() {
-  const N = pick([800, 1000, 1200, 1500, 2000]);
-  const M = pick([16, 25, 36, 49, 64, 100]);
+function genEnsemble(seed: number) {
+  const rng = makeRng(seed);
+  const N = pick(rng, [800, 1000, 1200, 1500, 2000]);
+  const M = pick(rng, [16, 25, 36, 49, 64, 100]);
   const m = Math.sqrt(M);
-  const p = ri(60, 80) / 100;
+  const p = ri(rng, 60, 80) / 100;
   const unique = Math.round(0.632 * N);
-  const ens = 3 * p * p - 2 * p * p * p;
+  const ens = p ** 3 + 3 * p ** 2 * (1 - p);
   const imp = ens - p;
 
   return {
@@ -64,8 +74,15 @@ function genEnsemble() {
         fmt: "bilangan bulat (jumlah data)",
         ans: unique,
         tol: 0.5,
-        hint: "Bootstrap menyisakan ≈ 63,2% record asli. Kalikan 0,632 × N.",
-        sol: `≈ ${unique}`,
+        hint: "Bootstrap (sampling with replacement) menyisakan ≈ 63,2% record asli. Kalikan 0,632 × N.",
+        sol: `Diketahui: N = ${N}, proporsi record unik ≈ 63,2%.
+Langkah 1 — Tulis rumus:
+  jumlah unik ≈ 0,632 × N
+Langkah 2 — Substitusi:
+  = 0,632 × ${N}
+Langkah 3 — Hitung:
+  = ${unique} data unik
+Jadi tiap bootstrap sample berisi sekitar ${unique} record asli yang berbeda; sisanya duplikat.`,
       },
       {
         level: "Sedang",
@@ -73,8 +90,13 @@ function genEnsemble() {
         fmt: "bilangan bulat",
         ans: m,
         tol: 0.5,
-        hint: "Aturan umum Random Forest: m = √M.",
-        sol: `m = ${m}`,
+        hint: "Aturan umum Random Forest: m = √M. Akar dari jumlah fitur total.",
+        sol: `Diketahui: M = ${M} fitur.
+Langkah 1 — Rumus jumlah fitur per node:
+  m = √M
+Langkah 2 — Substitusi & hitung:
+  m = √${M} = ${m}
+Jadi tiap node hanya mengevaluasi ${m} fitur acak. Ini men-de-correlate pohon dan mempercepat pencarian split dibanding mencari di antara ${M} fitur penuh.`,
       },
       {
         level: "Sedang",
@@ -82,26 +104,46 @@ function genEnsemble() {
         fmt: "desimal antara 0–1",
         ans: r4(ens),
         tol: 0.01,
-        hint: "P(benar) = p³ + 3·p²·(1−p)",
-        sol: `${r4(ens)}`,
+        hint: "Benar bila 2 benar ATAU 3 benar. P(benar) = P(3 benar) + P(tepat 2 benar) = p³ + 3·p²·(1−p).",
+        sol: `Diketahui: 3 pohon independen, p = ${p}.
+Langkah 1 — Identifikasi kejadian “benar” (≥2 dari 3):
+  P(benar) = P(3 benar) + P(tepat 2 benar)
+Langkah 2 — Tulis rumus binomial:
+  = p³ + 3·p²·(1−p)
+Langkah 3 — Substitusi:
+  = (${p})³ + 3·(${p})²·(1−${p})
+  = ${r4(p ** 3)} + 3·${r3(p * p)}·${r2(1 - p)}
+Langkah 4 — Hitung tiap suku:
+  = ${r4(p ** 3)} + ${r4(3 * p * p * (1 - p))}
+Langkah 5 — Jumlahkan:
+  = ${r4(ens)}  (≈ ${(r4(ens) * 100).toFixed(2)}%)
+Akurasi ensemble > akurasi satu pohon karena voting model tak-berkorelasi menurunkan error.`,
       },
       {
         level: "Sulit",
-        q: `(d) Berapa peningkatan akurasi (dalam poin persen) majority voting 3 pohon dibanding satu pohon tunggal (p = ${p})?`,
+        q: `(d) Berapa PENINGKATAN akurasi (dalam poin persen) majority voting 3 pohon dibanding satu pohon tunggal (p = ${p})? (jawab dalam poin persen, mis. 5.40)`,
         fmt: "poin persen",
         ans: r2(imp * 100),
         tol: 0.5,
-        hint: "Peningkatan = (ensemble − p) × 100",
-        sol: `${r2(imp * 100)} poin`,
+        hint: "Peningkatan = (akurasi ensemble dari soal (c) − p), lalu ubah ke poin persen (×100).",
+        sol: `Diketahui: akurasi ensemble = ${r4(ens)} (dari soal c), p = ${p}.
+Langkah 1 — Selisih akurasi:
+  Δ = akurasi ensemble − p
+  = ${r4(ens)} − ${p}
+  = ${r4(imp)}
+Langkah 2 — Ubah ke poin persen (×100):
+  = ${r2(imp * 100)} poin persen
+Kesimpulan: hanya dengan menggabung 3 pohon, akurasi naik ${r2(imp * 100)} poin persen. Inilah alasan ensemble bekerja.`,
       },
     ],
   };
 }
 
-function genHierarchical() {
+function genHierarchical(seed: number) {
+  const rng = makeRng(seed);
   const pts: { x: number; y: number }[] = [];
   while (pts.length < 4) {
-    const c = { x: ri(0, 9), y: ri(0, 9) };
+    const c = { x: ri(rng, 0, 9), y: ri(rng, 0, 9) };
     if (!pts.some((p) => p.x === c.x && p.y === c.y)) pts.push(c);
   }
 
@@ -120,24 +162,83 @@ function genHierarchical() {
   const complete = rest.map((k) => ({ k, d: Math.max(dist(pts[inCluster[0]], pts[k]), dist(pts[inCluster[1]], pts[k])) }));
   const nextSingle = single.reduce((a, b) => (b.d < a.d ? b : a));
   const nextComplete = complete.reduce((a, b) => (b.d < a.d ? b : a));
+  const cName = `{${labels[inCluster[0]]}, ${labels[inCluster[1]]}}`;
 
   return {
     title: "Hierarchical Clustering (Agglomerative)",
     intro: `Diberikan 4 titik: ${labels.map((label, i) => `${label}(${pts[i].x}, ${pts[i].y})`).join(", ")}. Gunakan jarak Euclidean. Bulatkan ke 2 angka di belakang koma.`,
     questions: [
-      { level: "Mudah", q: `Hitung jarak Euclidean antara ${labels[0]} dan ${labels[1]}.`, fmt: "desimal (2 angka)", ans: r2(dist(pts[0], pts[1])), tol: 0.03 },
-      { level: "Sedang", q: "Jarak merge pertama:", fmt: "desimal (2 angka)", ans: r2(closest.d), tol: 0.03 },
-      { level: "Sedang", q: "Single link next merge:", fmt: "desimal (2 angka)", ans: r2(nextSingle.d), tol: 0.03 },
-      { level: "Sulit", q: "Complete link next merge:", fmt: "desimal (2 angka)", ans: r2(nextComplete.d), tol: 0.03 },
+      {
+        level: "Mudah",
+        q: `(a) Hitung jarak Euclidean antara ${labels[0]}(${pts[0].x}, ${pts[0].y}) dan ${labels[1]}(${pts[1].x}, ${pts[1].y}).`,
+        fmt: "desimal (2 angka)",
+        ans: r2(dist(pts[0], pts[1])),
+        tol: 0.03,
+        hint: "Euclidean: d = √((x₁−x₂)² + (y₁−y₂)²).",
+        sol: `Diketahui: ${labels[0]}(${pts[0].x}, ${pts[0].y}), ${labels[1]}(${pts[1].x}, ${pts[1].y}).
+Langkah 1 — Rumus Euclidean:
+  d = √((x₁−x₂)² + (y₁−y₂)²)
+Langkah 2 — Substitusi:
+  = √((${pts[0].x}−${pts[1].x})² + (${pts[0].y}−${pts[1].y})²)
+Langkah 3 — Kuadratkan:
+  = √(${(pts[0].x - pts[1].x) ** 2} + ${(pts[0].y - pts[1].y) ** 2})
+Langkah 4 — Jumlah & akar:
+  = √${(pts[0].x - pts[1].x) ** 2 + (pts[0].y - pts[1].y) ** 2}
+  = ${r2(dist(pts[0], pts[1]))}`,
+      },
+      {
+        level: "Sedang",
+        q: `(b) Pada langkah pertama agglomerative clustering, dua titik berjarak TERKECIL digabung lebih dulu. Berapa nilai jarak pasangan terdekat tersebut (jarak merge pertama)?`,
+        fmt: "desimal (2 angka)",
+        ans: r2(closest.d),
+        tol: 0.03,
+        hint: "Hitung keenam jarak antar pasangan, lalu ambil nilai yang paling kecil.",
+        sol: `Langkah 1 — Hitung semua jarak pasangan:
+${pairs.map((pair) => `  d(${labels[pair.i]}, ${labels[pair.j]}) = ${r2(pair.d)}`).join("\n")}
+Langkah 2 — Ambil yang TERKECIL:
+  minimum = ${r2(closest.d)}  → pasangan (${labels[closest.i]}, ${labels[closest.j]})
+Langkah 3 — Bentuk cluster pertama:
+  ${cName} terbentuk dengan jarak gabung ${r2(closest.d)}.`,
+      },
+      {
+        level: "Sedang",
+        q: `(c) Dengan SINGLE LINK (MIN), hitung jarak dari cluster ${cName} ke titik-titik sisa, lalu tentukan jarak terkecil — yaitu jarak titik yang bergabung berikutnya.`,
+        fmt: "desimal (2 angka)",
+        ans: r2(nextSingle.d),
+        tol: 0.03,
+        hint: "Single link = jarak MINIMUM dari titik ke salah satu anggota cluster. Hitung untuk tiap titik sisa, ambil yang terkecil.",
+        sol: `Single link: jarak cluster ke titik = MIN jarak titik ke tiap anggota cluster ${cName}.
+Langkah 1 — Hitung tiap titik sisa:
+${single.map((item) => `  ke ${labels[item.k]}: min(${r2(dist(pts[inCluster[0]], pts[item.k]))}, ${r2(dist(pts[inCluster[1]], pts[item.k]))}) = ${r2(item.d)}`).join("\n")}
+Langkah 2 — Ambil yang terkecil (merge berikutnya):
+  = ${r2(nextSingle.d)}  → titik ${labels[nextSingle.k]} bergabung berikutnya.`,
+      },
+      {
+        level: "Sulit",
+        q: `(d) Dengan COMPLETE LINK (MAX), hitung jarak dari cluster ${cName} ke titik-titik sisa, lalu tentukan jarak terkecil (merge berikutnya). Bandingkan dengan hasil single link.`,
+        fmt: "desimal (2 angka)",
+        ans: r2(nextComplete.d),
+        tol: 0.03,
+        hint: "Complete link = jarak MAKSIMUM dari titik ke anggota cluster. Setelah dapat jarak tiap titik, pilih yang terkecil untuk merge berikutnya.",
+        sol: `Complete link: jarak cluster ke titik = MAX jarak titik ke tiap anggota cluster ${cName}.
+Langkah 1 — Hitung tiap titik sisa:
+${complete.map((item) => `  ke ${labels[item.k]}: max(${r2(dist(pts[inCluster[0]], pts[item.k]))}, ${r2(dist(pts[inCluster[1]], pts[item.k]))}) = ${r2(item.d)}`).join("\n")}
+Langkah 2 — Ambil yang terkecil (merge berikutnya):
+  = ${r2(nextComplete.d)}  → titik ${labels[nextComplete.k]} bergabung berikutnya.
+Langkah 3 — Bandingkan:
+  Single link → ${labels[nextSingle.k]}, Complete link → ${labels[nextComplete.k]}.
+  ${nextSingle.k === nextComplete.k ? "Hasil SAMA pada data ini." : "Hasil BERBEDA — kriteria jarak cluster (MIN vs MAX) memang dapat menghasilkan urutan merge berbeda."}`,
+      },
     ],
   };
 }
 
-function genEvaluation() {
-  const TP = ri(15, 50);
-  const FN = ri(5, 25);
-  const FP = ri(5, 25);
-  const TN = ri(15, 50);
+function genEvaluation(seed: number) {
+  const rng = makeRng(seed);
+  const TP = ri(rng, 15, 50);
+  const FN = ri(rng, 5, 25);
+  const FP = ri(rng, 5, 25);
+  const TN = ri(rng, 15, 50);
   const total = TP + FN + FP + TN;
   const acc = (TP + TN) / total;
   const prec = TP / (TP + FP);
@@ -146,39 +247,170 @@ function genEvaluation() {
 
   return {
     title: "Model Selection & Evaluation",
-    intro: `Confusion matrix: TP=${TP}, FP=${FP}, FN=${FN}, TN=${TN}`,
+    intro: `Sebuah classifier biner menghasilkan confusion matrix di bawah (kelas + = positif). Jawab semua metrik dalam DESIMAL (mis. 0.812).`,
     matrix: { TP, FN, FP, TN },
     questions: [
-      { level: "Mudah", q: "Accuracy", fmt: "desimal", ans: r3(acc), tol: 0.01 },
-      { level: "Sedang", q: "Precision", fmt: "desimal", ans: r3(prec), tol: 0.01 },
-      { level: "Sedang", q: "Recall", fmt: "desimal", ans: r3(rec), tol: 0.01 },
-      { level: "Sulit", q: "F1", fmt: "desimal", ans: r3(f1), tol: 0.01 },
+      {
+        level: "Mudah",
+        q: `(a) Hitung Accuracy model.`,
+        fmt: "desimal antara 0–1",
+        ans: r3(acc),
+        tol: 0.01,
+        hint: "Accuracy = (TP + TN) / total seluruh data.",
+        sol: `Diketahui: TP=${TP}, FP=${FP}, FN=${FN}, TN=${TN}, total=${total}.
+Langkah 1 — Rumus:
+  Accuracy = (TP + TN) / (TP + FP + FN + TN)
+Langkah 2 — Substitusi:
+  = (${TP} + ${TN}) / ${total}
+Langkah 3 — Hitung:
+  = ${TP + TN} / ${total}
+  = ${r3(acc)}  (≈ ${(acc * 100).toFixed(2)}%)`,
+      },
+      {
+        level: "Sedang",
+        q: `(b) Hitung Precision (fokus pada prediksi positif).`,
+        fmt: "desimal antara 0–1",
+        ans: r3(prec),
+        tol: 0.01,
+        hint: "Precision = TP / (TP + FP). Dari semua yang DIPREDIKSI positif, berapa yang benar.",
+        sol: `Langkah 1 — Rumus:
+  Precision = TP / (TP + FP)
+Langkah 2 — Substitusi:
+  = ${TP} / (${TP} + ${FP})
+Langkah 3 — Hitung:
+  = ${TP} / ${TP + FP}
+  = ${r3(prec)}  (≈ ${(prec * 100).toFixed(2)}%)`,
+      },
+      {
+        level: "Sedang",
+        q: `(c) Hitung Recall (TPR / Sensitivity).`,
+        fmt: "desimal antara 0–1",
+        ans: r3(rec),
+        tol: 0.01,
+        hint: "Recall = TP / (TP + FN). Dari semua data yang BENAR-BENAR positif, berapa yang terdeteksi.",
+        sol: `Langkah 1 — Rumus:
+  Recall = TP / (TP + FN)
+Langkah 2 — Substitusi:
+  = ${TP} / (${TP} + ${FN})
+Langkah 3 — Hitung:
+  = ${TP} / ${TP + FN}
+  = ${r3(rec)}  (≈ ${(rec * 100).toFixed(2)}%)`,
+      },
+      {
+        level: "Sulit",
+        q: `(d) Hitung F1-Score menggunakan Precision (b) dan Recall (c).`,
+        fmt: "desimal antara 0–1",
+        ans: r3(f1),
+        tol: 0.01,
+        hint: "F1 = 2 · (P · R) / (P + R) — rata-rata harmonik precision & recall.",
+        sol: `Diketahui: P = ${r3(prec)} (soal b), R = ${r3(rec)} (soal c).
+Langkah 1 — Rumus:
+  F1 = 2 · (P · R) / (P + R)
+Langkah 2 — Substitusi:
+  = 2 · (${r3(prec)} × ${r3(rec)}) / (${r3(prec)} + ${r3(rec)})
+Langkah 3 — Hitung pembilang & penyebut:
+  = 2 · ${r4(prec * rec)} / ${r3(prec + rec)}
+  = ${r4(2 * prec * rec)} / ${r3(prec + rec)}
+Langkah 4 — Hasil:
+  = ${r3(f1)}  (≈ ${(f1 * 100).toFixed(2)}%)
+F1 menyeimbangkan precision & recall; berguna saat kelas tidak seimbang.`,
+      },
     ],
   };
 }
 
-function genRL() {
-  const g = pick([0.5, 0.8, 0.9]);
-  const r1 = ri(1, 10);
-  const rr2 = ri(1, 10);
-  const r3v = ri(1, 10);
+function genRL(seed: number) {
+  const rng = makeRng(seed);
+  const g = pick(rng, [0.5, 0.8, 0.9]);
+  const r1 = ri(rng, 1, 10);
+  const rr2 = ri(rng, 1, 10);
+  const r3v = ri(rng, 1, 10);
   const G = r1 + g * rr2 + g * g * r3v;
-  const rU = ri(1, 10);
-  const maxQ = ri(5, 20);
-  const Qold = ri(0, 10);
-  const alpha = pick([0.1, 0.5]);
+  const rU = ri(rng, 1, 10);
+  const maxQ = ri(rng, 5, 20);
+  const Qold = ri(rng, 0, 10);
+  const alpha = pick(rng, [0.1, 0.5]);
   const target = rU + g * maxQ;
   const Qnew = Qold + alpha * (target - Qold);
   const Qnew2 = Qnew + alpha * (target - Qnew);
 
   return {
     title: "Reinforcement Learning (Q-Learning)",
-    intro: `γ=${g}, α=${alpha}`,
+    intro: `Sebuah agent memakai discount factor γ = ${g}, learning rate α = ${alpha}. Ingat: Gₜ = rₜ₊₁ + γrₜ₊₂ + γ²rₜ₊₃ + … Bulatkan ke 3 angka.`,
     questions: [
-      { level: "Mudah", q: "G", fmt: "desimal", ans: r3(G), tol: 0.05 },
-      { level: "Sedang", q: "target", fmt: "desimal", ans: r3(target), tol: 0.05 },
-      { level: "Sedang", q: "Q new", fmt: "desimal", ans: r3(Qnew), tol: 0.05 },
-      { level: "Sulit", q: "Q after 2 updates", fmt: "desimal", ans: r3(Qnew2), tol: 0.05 },
+      {
+        level: "Mudah",
+        q: `(a) Agent menerima reward berturut-turut r₁ = ${r1}, r₂ = ${rr2}, r₃ = ${r3v} pada 3 langkah ke depan. Hitung total discounted return G.`,
+        fmt: "desimal (3 angka)",
+        ans: r3(G),
+        tol: 0.05,
+        hint: "G = r₁ + γ·r₂ + γ²·r₃. Reward makin jauh makin diperkecil oleh γ.",
+        sol: `Diketahui: γ = ${g}, r₁=${r1}, r₂=${rr2}, r₃=${r3v}.
+Langkah 1 — Rumus return:
+  G = r₁ + γ·r₂ + γ²·r₃
+Langkah 2 — Substitusi:
+  = ${r1} + ${g}·${rr2} + ${g}²·${r3v}
+Langkah 3 — Hitung γ² & tiap suku:
+  = ${r1} + ${r2(g * rr2)} + ${r2(g * g)}·${r3v}
+  = ${r1} + ${r2(g * rr2)} + ${r3(g * g * r3v)}
+Langkah 4 — Jumlahkan:
+  = ${r3(G)}`,
+      },
+      {
+        level: "Sedang",
+        q: `(b) Dari (s, a) agent dapat reward r = ${rU}, lalu ke s′ dengan maxₐ′ Q(s′, a′) = ${maxQ}. Hitung target Bellman optimal: r + γ·maxₐ′ Q(s′, a′).`,
+        fmt: "desimal (3 angka)",
+        ans: r3(target),
+        tol: 0.05,
+        hint: "Target Bellman = r + γ · maxₐ′ Q(s′, a′).",
+        sol: `Diketahui: r = ${rU}, γ = ${g}, maxₐ′ Q(s′,a′) = ${maxQ}.
+Langkah 1 — Rumus target:
+  target = r + γ · maxₐ′ Q(s′, a′)
+Langkah 2 — Substitusi:
+  = ${rU} + ${g}·${maxQ}
+Langkah 3 — Hitung:
+  = ${rU} + ${r2(g * maxQ)}
+  = ${r3(target)}`,
+      },
+      {
+        level: "Sedang",
+        q: `(c) Nilai lama Q(s, a) = ${Qold}, α = ${alpha}. Hitung Q(s, a) baru dengan update Q-Learning: Q ← Q + α[(r + γ·maxQ′) − Q].`,
+        fmt: "desimal (3 angka)",
+        ans: r3(Qnew),
+        tol: 0.05,
+        hint: "Pakai target dari (b). Q_baru = Q_lama + α·(target − Q_lama).",
+        sol: `Diketahui: Q_lama = ${Qold}, α = ${alpha}, target = ${r3(target)} (dari soal b).
+Langkah 1 — Rumus update:
+  Q_baru = Q_lama + α·[ target − Q_lama ]
+Langkah 2 — Substitusi:
+  = ${Qold} + ${alpha}·[ ${r3(target)} − ${Qold} ]
+Langkah 3 — Hitung dalam kurung:
+  = ${Qold} + ${alpha}·${r3(target - Qold)}
+Langkah 4 — Kalikan & jumlah:
+  = ${Qold} + ${r3(alpha * (target - Qold))}
+  = ${r3(Qnew)}`,
+      },
+      {
+        level: "Sulit",
+        q: `(d) Lakukan SATU iterasi update lagi dengan sampel yang sama (r dan maxQ′ sama). Berapa Q(s, a) setelah 2 kali update?`,
+        fmt: "desimal (3 angka)",
+        ans: r3(Qnew2),
+        tol: 0.05,
+        hint: "Sama seperti (c) tapi Q_lama sekarang = hasil (c). Bentuk setara: Q = (1−α)·Q_lama + α·target.",
+        sol: `Diketahui: Q_lama = ${r3(Qnew)} (hasil soal c), α = ${alpha}, target = ${r3(target)}.
+Cek bentuk setara (running average):
+  Q = (1−α)·Q_lama + α·target
+  = ${r2(1 - alpha)}·${Qold} + ${alpha}·${r3(target)} = ${r3(Qnew)}  ✓ (cocok dengan soal c)
+
+Iterasi ke-2:
+Langkah 1 — Update lagi:
+  Q = ${r3(Qnew)} + ${alpha}·[ ${r3(target)} − ${r3(Qnew)} ]
+Langkah 2 — Hitung kurung:
+  = ${r3(Qnew)} + ${alpha}·${r3(target - Qnew)}
+Langkah 3 — Hasil:
+  = ${r3(Qnew2)}
+Nilai Q makin mendekati target ${r3(target)} setiap iterasi.`,
+      },
     ],
   };
 }
