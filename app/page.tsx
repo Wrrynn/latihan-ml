@@ -1,65 +1,86 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+const topics = [
+  { id: "ensemble", no: "01", name: "Ensemble & Random Forest", short: "Bagging, Boosting, Stacking, dan Random Forest.", card: "hover:border-emerald-400/50", label: "text-emerald-400", link: "text-emerald-300" },
+  { id: "clustering", no: "02", name: "Hierarchical Clustering", short: "Belajar tanpa label, linkage, dan dendrogram.", card: "hover:border-violet-400/50", label: "text-violet-400", link: "text-violet-300" },
+  { id: "evaluation", no: "03", name: "Model Evaluation", short: "Confusion matrix, metrik, dan validasi model.", card: "hover:border-amber-400/50", label: "text-amber-400", link: "text-amber-300" },
+  { id: "rl", no: "04", name: "Reinforcement Learning", short: "MDP, return, dan Q-Learning dari nol.", card: "hover:border-sky-400/50", label: "text-sky-400", link: "text-sky-300" },
+] as const;
+
+const inputClass = "w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-center font-mono text-sm font-semibold text-white outline-none transition focus:border-amber-400";
+
+function SectionTitle({ no, title, description }: { no: string; title: string; description: string }) {
+  return <div className="mb-6"><span className="font-mono text-xs font-bold tracking-[0.18em] text-slate-500">MODUL {no}</span><h2 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">{title}</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">{description}</p></div>;
+}
+
+function InfoCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return <details className="group rounded-2xl border border-slate-800 bg-slate-900/70 open:border-slate-700" open><summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-base font-bold text-white"><span>{title}</span><span className="text-xl text-slate-500 transition group-open:rotate-45">+</span></summary><div className="border-t border-slate-800 px-5 pb-5 pt-4 text-sm leading-7 text-slate-300">{children}</div></details>;
+}
 
 export default function Home() {
+  const [accuracy, setAccuracy] = useState(70);
+  const [trees, setTrees] = useState(3);
+  const [cm, setCm] = useState({ tp: 36, fp: 8, fn: 4, tn: 52 });
+  const [gamma, setGamma] = useState(80);
+  const vote = useMemo(() => {
+    const p = accuracy / 100;
+    if (trees !== 3) return p;
+    return p ** 3 + 3 * p ** 2 * (1 - p);
+  }, [accuracy, trees]);
+  const metrics = useMemo(() => {
+    const { tp, fp, fn, tn } = cm;
+    const total = tp + fp + fn + tn;
+    const precision = tp + fp ? tp / (tp + fp) : 0;
+    const recall = tp + fn ? tp / (tp + fn) : 0;
+    return { accuracy: total ? (tp + tn) / total : 0, precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0 };
+  }, [cm]);
+  const discounted = useMemo(() => Array.from({ length: 6 }, (_, i) => 10 * (gamma / 100) ** i), [gamma]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100 selection:bg-violet-500/40">
+      <div className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(circle_at_15%_0%,rgba(16,185,129,.14),transparent_26%),radial-gradient(circle_at_86%_12%,rgba(124,58,237,.16),transparent_28%),radial-gradient(circle_at_55%_100%,rgba(14,165,233,.10),transparent_30%)]" />
+      <nav className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3 sm:px-8"><a href="#top" className="font-black tracking-tight text-white">UAS<span className="text-violet-400">·</span>KB <span className="hidden text-sm font-medium text-slate-500 sm:inline">/ learning hub</span></a><Link href="/quiz" className="rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-violet-200">Mulai latihan →</Link></div>
+      </nav>
+
+      <div id="top" className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-16 sm:px-8 sm:pt-24">
+        <header className="max-w-4xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />Machine Learning · Minggu 10–15</div>
+          <h1 className="mt-6 text-5xl font-black leading-[.95] tracking-[-0.06em] text-white sm:text-7xl">Panduan kebut UAS<br /><span className="bg-gradient-to-r from-emerald-300 via-violet-300 to-sky-300 bg-clip-text text-transparent">Kecerdasan Buatan.</span></h1>
+          <p className="mt-6 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">Empat materi inti, diringkas untuk dipahami—bukan cuma dihafal. Buka tiap bagian, coba lab-nya, lalu uji diri di kuis berantai.</p>
+          <div className="mt-8 flex flex-wrap gap-6"><div><b className="block text-2xl text-white">4</b><span className="text-xs text-slate-500">modul inti</span></div><div><b className="block text-2xl text-white">3</b><span className="text-xs text-slate-500">lab interaktif</span></div><div><b className="block text-2xl text-white">∞</b><span className="text-xs text-slate-500">variasi soal</span></div></div>
+        </header>
+
+        <section className="mt-12 grid gap-3 sm:grid-cols-2">
+          {topics.map((topic) => <a key={topic.id} href={`#${topic.id}`} className={`group rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:-translate-y-1 hover:bg-slate-900 ${topic.card}`}><div className={`font-mono text-xs font-bold ${topic.label}`}>MODUL {topic.no}</div><h2 className="mt-2 text-lg font-bold text-white">{topic.name}</h2><p className="mt-1 text-sm leading-6 text-slate-400">{topic.short}</p><span className={`mt-4 block text-sm font-bold transition group-hover:translate-x-1 ${topic.link}`}>Pelajari modul →</span></a>)}
+        </section>
+
+        <section id="ensemble" className="scroll-mt-20 pt-24">
+          <SectionTitle no="01" title="Ensemble Methods & Random Forest" description="Menggabungkan banyak model untuk membuat prediksi yang lebih stabil dan lebih kuat." />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <InfoCard title="Apa itu ensemble?"><p>Ensemble adalah <b className="text-white">meta-algoritma</b> yang menggabungkan beberapa model. Ingat peta cepatnya: <b className="text-emerald-300">Bagging menurunkan variance</b>, <b className="text-violet-300">Boosting menurunkan bias</b>, dan <b className="text-sky-300">Stacking</b> belajar menggabungkan beragam model.</p><div className="mt-4 rounded-xl bg-slate-950 p-4 font-mono text-xs text-slate-300">prediksi akhir = voting / rata-rata banyak model</div></InfoCard>
+            <InfoCard title="Bagging & Random Forest"><ul className="space-y-2"><li>• Buat bootstrap sample: sampling with replacement; sekitar <b className="text-white">63,2%</b> data unik muncul.</li><li>• Latih model independen di tiap sample, lalu lakukan majority vote / averaging.</li><li>• Random Forest = bagging decision tree + subset fitur acak di tiap split. Umumnya <code className="rounded bg-slate-950 px-1.5 py-0.5 text-emerald-300">m = √M</code>.</li><li>• Data yang tidak terambil menjadi <b className="text-white">Out-of-Bag</b>, test gratis untuk estimasi error.</li></ul></InfoCard>
+            <InfoCard title="Boosting & Stacking"><p><b className="text-white">AdaBoost</b> bekerja berurutan: contoh yang salah diberi bobot lebih besar agar model berikutnya fokus memperbaikinya. Sensitif terhadap noise/outlier.</p><p className="mt-3"><b className="text-white">Stacking</b> memakai prediksi base model sebagai fitur bagi meta-learner. Gunakan K-fold untuk membuat prediksi level pertama tanpa data leakage.</p></InfoCard>
+            <InfoCard title="Bagging vs Boosting"><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3"><b className="text-emerald-300">Bagging</b><p>Model paralel & independen. Fokus: variance. Contoh: Random Forest.</p></div><div className="rounded-xl border border-violet-500/20 bg-violet-500/10 p-3"><b className="text-violet-300">Boosting</b><p>Model sekuensial. Fokus: bias. Contoh: AdaBoost.</p></div></div></InfoCard>
+          </div>
+          <div className="mt-5 rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/10 to-slate-900 p-5 sm:p-7"><span className="font-mono text-xs font-bold tracking-wider text-emerald-300">⚡ COBA SENDIRI · MAJORITY VOTE</span><h3 className="mt-2 text-xl font-bold text-white">Tiga pohon lebih baik dari satu?</h3><p className="mt-1 text-sm text-slate-400">Simulasi akurasi 3 pohon independen dengan majority voting.</p><div className="mt-5 grid gap-5 sm:grid-cols-[1fr_auto]"><div className="space-y-4"><label className="block text-sm font-semibold text-slate-300">Akurasi tiap pohon: <span className="font-mono text-emerald-300">{accuracy}%</span><input aria-label="Akurasi pohon" className="mt-2 block w-full accent-emerald-400" type="range" min="50" max="95" value={accuracy} onChange={(e) => setAccuracy(Number(e.target.value))} /></label><div className="flex gap-2">{[1, 3].map((n) => <button key={n} onClick={() => setTrees(n)} className={`rounded-lg px-3 py-2 text-xs font-bold ${trees === n ? "bg-emerald-400 text-slate-950" : "bg-slate-800 text-slate-300"}`}>{n} pohon</button>)}</div></div><div className="rounded-xl border border-emerald-400/20 bg-slate-950/70 px-7 py-5 text-center"><span className="text-xs uppercase tracking-wider text-slate-500">akurasi ensemble</span><strong className="mt-1 block text-4xl font-black text-emerald-300">{(vote * 100).toFixed(1)}%</strong><span className="text-xs text-slate-500">{trees === 3 ? "p³ + 3p²(1−p)" : "akurasi satu pohon"}</span></div></div></div>
+        </section>
+
+        <section id="clustering" className="scroll-mt-20 pt-24"><SectionTitle no="02" title="Unsupervised & Hierarchical Clustering" description="Mencari pola kelompok saat data tidak memiliki label jawaban." /><div className="grid gap-4 lg:grid-cols-2"><InfoCard title="Supervised vs Unsupervised"><p><b className="text-white">Supervised learning</b> belajar dari input dan label (misalnya klasifikasi spam). <b className="text-white">Unsupervised learning</b> hanya menerima input dan mencari struktur tersembunyi, misalnya segmentasi pelanggan.</p><p className="mt-3">Aturan emas clustering: anggota dalam satu cluster harus mirip; antar-cluster harus berbeda.</p></InfoCard><InfoCard title="Agglomerative Hierarchical Clustering (AHC)"><ol className="space-y-2"><li>1. Mulai dengan n cluster: setiap titik berdiri sendiri.</li><li>2. Gabungkan pasangan paling dekat.</li><li>3. Hitung ulang jarak cluster baru ke cluster lain.</li><li>4. Ulangi sampai tersisa satu cluster; potong dendrogram untuk menentukan jumlah cluster.</li></ol></InfoCard><InfoCard title="Single vs complete linkage"><div className="grid gap-3 sm:grid-cols-2"><p className="rounded-xl bg-violet-500/10 p-3"><b className="text-violet-300">Single / MIN</b><br />Jarak antar dua anggota terdekat. Bisa membentuk efek rantai.</p><p className="rounded-xl bg-violet-500/10 p-3"><b className="text-violet-300">Complete / MAX</b><br />Jarak antar dua anggota terjauh. Cenderung menghasilkan cluster kompak.</p></div></InfoCard><InfoCard title="Yang perlu diingat saat ujian"><p>Hierarchical bersifat connectivity-based; partitional seperti K-Means berbasis centroid. AHC adalah <b className="text-white">bottom-up</b>, bukan top-down. Jumlah cluster tidak perlu ditetapkan di awal.</p></InfoCard></div></section>
+
+        <section id="evaluation" className="scroll-mt-20 pt-24"><SectionTitle no="03" title="Model Selection & Evaluation" description="Pilih metrik sesuai masalah—accuracy yang tinggi belum tentu berarti model berguna." /><div className="grid gap-4 lg:grid-cols-2"><InfoCard title="Confusion matrix: empat kuadran"><ul className="space-y-2"><li><b className="text-emerald-300">TP:</b> positif yang tertangkap benar.</li><li><b className="text-sky-300">TN:</b> negatif yang dikenali benar.</li><li><b className="text-rose-300">FP:</b> false alarm—negatif dikira positif.</li><li><b className="text-rose-300">FN:</b> miss—positif tidak terdeteksi.</li></ul></InfoCard><InfoCard title="Rumus emas"><div className="space-y-2 font-mono text-xs text-amber-200"><p>Accuracy = (TP + TN) / total</p><p>Precision = TP / (TP + FP)</p><p>Recall = TP / (TP + FN)</p><p>F1 = 2 × Precision × Recall / (Precision + Recall)</p></div><p className="mt-3">Untuk regresi, kenali MSE, RMSE, MAE, dan MAPE.</p></InfoCard><InfoCard title="Accuracy paradox"><p>Pada data kanker 10 positif dan 90 negatif, model yang menebak semua pasien sehat mendapat accuracy 90%, tapi <b className="text-rose-300">recall = 0%</b>. Pada data tidak seimbang atau kasus penyakit/fraud, utamakan recall dan F1.</p></InfoCard><InfoCard title="Train, validation, test"><p><b className="text-white">Train</b> melatih model; <b className="text-white">validation</b> memilih hyperparameter; <b className="text-white">test</b> hanya dipakai sekali untuk evaluasi akhir. K-fold CV menggilir setiap fold sebagai validation untuk estimasi yang lebih stabil.</p></InfoCard></div>
+          <div className="mt-5 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 to-slate-900 p-5 sm:p-7"><span className="font-mono text-xs font-bold tracking-wider text-amber-300">⚡ COBA SENDIRI · CONFUSION MATRIX</span><div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.2fr]"><div className="grid grid-cols-2 gap-3">{(["tp", "fp", "fn", "tn"] as const).map((key) => <label key={key} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-center text-xs font-bold uppercase text-slate-400">{key}<input className={`${inputClass} mt-2`} type="number" min="0" value={cm[key]} onChange={(e) => setCm({ ...cm, [key]: Math.max(0, Number(e.target.value)) })} /></label>)}</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Object.entries(metrics).map(([name, value]) => <div key={name} className="rounded-xl border border-amber-400/15 bg-slate-950/60 p-3 text-center"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{name}</p><p className="mt-1 text-xl font-black text-amber-300">{(value * 100).toFixed(1)}%</p></div>)}</div></div></div>
+        </section>
+
+        <section id="rl" className="scroll-mt-20 pt-24"><SectionTitle no="04" title="Reinforcement Learning" description="Agent belajar mengambil keputusan lewat reward dari interaksinya dengan environment." /><div className="grid gap-4 lg:grid-cols-2"><InfoCard title="Ciri khas Reinforcement Learning"><ul className="space-y-2"><li>• Tidak ada supervisor; hanya sinyal reward.</li><li>• Feedback bisa tertunda—keputusan sekarang memengaruhi masa depan.</li><li>• Data bersifat sekuensial dan aksi agent memengaruhi data berikutnya.</li></ul></InfoCard><InfoCard title="MDP: lima komponen"><p><code className="rounded bg-slate-950 px-2 py-1 text-sky-300">(S, A, P, R, γ)</code></p><ul className="mt-3 space-y-1"><li><b className="text-white">S</b> state, <b className="text-white">A</b> action, <b className="text-white">P</b> transition probability, <b className="text-white">R</b> reward, dan <b className="text-white">γ</b> discount factor.</li></ul></InfoCard><InfoCard title="Policy, value function, model"><p><b className="text-white">Policy π</b> memetakan state ke action. <b className="text-white">Value function</b> menilai seberapa baik state/action untuk reward mendatang. <b className="text-white">Model</b> memprediksi transisi dan reward; metode model-free tidak memerlukannya.</p></InfoCard><InfoCard title="Q-Learning"><p>Q-Learning adalah model-free: agent mengisi tabel Q(s,a) dari pengalaman.</p><div className="mt-3 rounded-xl bg-slate-950 p-3 font-mono text-xs text-sky-200">Q(s,a) ← R(s,a) + γ · max Q(s&apos;, a&apos;)</div><p className="mt-3">Ingat trade-off <b className="text-white">exploration</b> (mencoba hal baru) vs <b className="text-white">exploitation</b> (memakai strategi terbaik saat ini).</p></InfoCard></div>
+          <div className="mt-5 rounded-2xl border border-sky-400/30 bg-gradient-to-br from-sky-500/10 to-slate-900 p-5 sm:p-7"><span className="font-mono text-xs font-bold tracking-wider text-sky-300">⚡ COBA SENDIRI · DISCOUNT FACTOR</span><div className="mt-4 grid gap-6 lg:grid-cols-[.75fr_1.25fr]"><label className="text-sm font-bold text-slate-300">γ = <span className="font-mono text-sky-300">{(gamma / 100).toFixed(2)}</span><input aria-label="Discount factor gamma" className="mt-3 block w-full accent-sky-400" type="range" min="10" max="99" value={gamma} onChange={(e) => setGamma(Number(e.target.value))} /><p className="mt-3 text-xs font-normal leading-5 text-slate-500">γ dekat 0 = fokus hadiah sekarang. γ dekat 1 = lebih peduli masa depan.</p></label><div><p className="text-sm text-slate-400">Reward 10 di setiap langkah, nilai yang masih terasa pada waktu sekarang:</p><div className="mt-3 space-y-2">{discounted.map((value, i) => <div key={i} className="flex items-center gap-3"><span className="w-8 font-mono text-xs text-slate-500">t+{i + 1}</span><div className="h-6 flex-1 overflow-hidden rounded-md bg-slate-800"><div className="flex h-full items-center justify-end rounded-md bg-sky-500 px-2 text-[10px] font-bold text-slate-950 transition-all" style={{ width: `${Math.max(8, value * 10)}%` }}>{value.toFixed(1)}</div></div></div>)}</div><p className="mt-3 font-mono text-sm text-sky-300">Return (6 langkah) ≈ {discounted.reduce((a, b) => a + b, 0).toFixed(1)}</p></div></div></div>
+        </section>
+
+        <section className="mt-24 rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-500/15 via-slate-900 to-slate-900 p-7 text-center sm:p-10"><p className="font-mono text-xs font-bold tracking-[.18em] text-violet-300">SIAP MENGUJI PEMAHAMAN?</p><h2 className="mt-3 text-3xl font-black tracking-tight text-white">Masuk ke latihan soal berantai.</h2><p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-400">Soal tiap topik menggunakan angka acak, dilengkapi cek otomatis, hint, dan penyelesaian.</p><Link href="/quiz" className="mt-6 inline-flex rounded-xl bg-violet-400 px-5 py-3 text-sm font-black text-slate-950 transition hover:bg-violet-300">Mulai kuis sekarang →</Link></section>
+      </div>
+    </main>
   );
 }
